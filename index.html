@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="IND-CHAT">
+    <title>IND-CHAT P2P PRO</title>
+
+    <!-- External Libraries -->
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+
+    <style>
+        :root {
+            --mint: #7ee7b8;
+            --cyan: #93f5ec;
+            --black: #000000;
+            --white: #ffffff;
+            --gray-1: #f5f5f5;
+            --gray-2: #e0e0e0;
+            --gray-3: #999999;
+            --gray-4: #555555;
+            --red: #d32f2f;
+            --fail-bg: rgba(211, 47, 47, 0.12);
+            --shadow-sm: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-md: 0 12px 32px rgba(0,0,0,0.08);
+            --shadow-lg: 0 24px 56px rgba(0,0,0,0.12);
+            --radius-sm: 12px;
+            --radius-md: 20px;
+            --radius-lg: 32px;
+            --glass-bg: rgba(255,255,255,0.85);
+            --glass-border: rgba(240,240,240,1);
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+        html, body {
+            width:100%; height:100%;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: var(--white);
+            color: var(--black);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body { display:flex; flex-direction:column; transition: height 0.1s ease; }
+
+        .hidden { display:none !important; }
+
+        /* ===== SCREEN SYSTEM ===== */
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--white);
+        }
+
+        /* ===== GLASSMORPHIC CARD ===== */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 2px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.03);
+        }
+
+        /* ===== BUTTONS ===== */
+        .btn-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 24px;
+            background: var(--black);
+            color: var(--white);
+            border: none;
+            border-radius: 99px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+            white-space: nowrap;
+        }
+        .btn-pill:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+        .btn-pill:active { transform: translateY(0); }
+        .btn-pill.ghost { background: var(--gray-1); color: var(--black); }
+        .btn-pill.ghost:hover { background: var(--gray-2); }
+        .btn-pill.danger { background: var(--red); }
+        .btn-pill.danger:hover { background: #b71c1c; }
+        .btn-pill.mint { background: linear-gradient(135deg, var(--mint), var(--cyan)); color: var(--black); }
+        .btn-pill:disabled { opacity: 0.45; pointer-events: none; }
+
+        .btn-circle {
+            width: 52px; height: 52px;
+            border-radius: 50%;
+            background: var(--white);
+            border: 2px solid var(--gray-2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: transform 0.15s, box-shadow 0.15s;
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
+        }
+        .btn-circle:hover { transform: scale(1.06); box-shadow: var(--shadow-md); }
+        .btn-circle.sm { width: 40px; height: 40px; font-size: 16px; }
+
+        /* ===== INPUT SYSTEM ===== */
+        .input-wrap { display:flex; flex-direction:column; gap:6px; }
+        .input-wrap label { font-size:12px; font-weight:600; color:var(--gray-3); letter-spacing:0.4px; }
+        .input-field {
+            width:100%;
+            padding: 13px 16px;
+            border: 2px solid var(--gray-2);
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--black);
+            background: var(--white);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+        }
+        .input-field:focus { border-color: var(--black); box-shadow: 0 0 0 3px rgba(0,0,0,0.07); }
+        .input-field::placeholder { color: #c0c0c0; }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:rgba(0,0,0,0.1); border-radius:3px; }
+
+        /* ===== MODAL SYSTEM ===== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            z-index: 9999;
+            padding: 0;
+        }
+        .modal-sheet {
+            background: var(--white);
+            border-radius: 28px 28px 0 0;
+            padding: 28px 24px 40px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 92vh;
+            overflow-y: auto;
+            animation: sheetUp 0.28s cubic-bezier(0.34, 1.26, 0.64, 1);
+        }
+        .modal-sheet.center {
+            border-radius: 28px;
+            margin: 20px;
+            max-height: 88vh;
+            animation: popIn 0.25s cubic-bezier(0.34, 1.26, 0.64, 1);
+        }
+        @keyframes sheetUp {
+            from { transform: translateY(100%); opacity: 0.7; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes popIn {
+            from { transform: scale(0.92); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .sheet-handle {
+            width: 40px; height: 4px;
+            background: var(--gray-2);
+            border-radius: 2px;
+            margin: 0 auto 20px;
+        }
+        .sheet-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+        .sheet-sub { font-size: 13px; color: var(--gray-3); line-height: 1.5; margin-bottom: 20px; }
+
+        /* ===== AUTH SCREEN ===== */
+        #screen-auth {
+            justify-content: center;
+            align-items: center;
+            padding: 32px 24px;
+        }
+        .auth-inner { width:100%; max-width:380px; display:flex; flex-direction:column; gap:20px; }
+        .auth-badge {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .auth-icon {
+            width: 64px; height: 64px;
+            background: linear-gradient(135deg, var(--mint), var(--cyan));
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+        .auth-heading { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.2; }
+        .auth-tagline { font-size: 13px; color: var(--gray-3); margin-top: 2px; }
+
+        /* ===== DASHBOARD ===== */
+        .top-bar {
+            padding: 18px 20px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            flex-shrink: 0;
+        }
+        .top-bar-title { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+        .top-bar-actions { display: flex; gap: 10px; }
+
+        .contacts-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .contact-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .contact-card:nth-child(odd) { transform: rotate(-0.8deg); }
+        .contact-card:nth-child(even) { transform: rotate(0.8deg); }
+        .contact-card:hover { transform: rotate(0deg) translateY(-4px) !important; box-shadow: var(--shadow-md); }
+
+        .contact-avatar {
+            width: 46px; height: 46px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--mint), var(--cyan));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--black);
+            flex-shrink: 0;
+        }
+        .contact-body { flex: 1; min-width: 0; }
+        .contact-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .contact-meta { font-size: 12px; color: var(--gray-3); margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gray-2); flex-shrink: 0; }
+        .dot.online { background: var(--mint); box-shadow: 0 0 6px rgba(126,231,184,0.5); }
+
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--gray-3);
+        }
+        .empty-icon { font-size: 56px; opacity: 0.3; }
+        .empty-title { font-size: 15px; font-weight: 600; color: #bbb; }
+
+        /* ===== CHAT ROOM ===== */
+        .chat-header {
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            flex-shrink: 0;
+        }
+        .chat-header-name { font-weight: 700; font-size: 15px; }
+        .chat-header-status { font-size: 12px; color: var(--gray-3); }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .bubble {
+            max-width: 72%;
+            padding: 11px 15px;
+            border-radius: 18px;
+            font-size: 14px;
+            line-height: 1.45;
+            word-break: break-word;
+            animation: bubbleIn 0.18s ease-out;
+        }
+        @keyframes bubbleIn {
+            from { opacity:0; transform:translateY(6px); }
+            to { opacity:1; transform:translateY(0); }
+        }
+        .bubble-sent {
+            align-self: flex-end;
+            background: var(--black);
+            color: var(--white);
+            border-radius: 18px 18px 4px 18px;
+        }
+        .bubble-recv {
+            align-self: flex-start;
+            background: rgba(126,231,184,0.18);
+            color: var(--black);
+            border-radius: 18px 18px 18px 4px;
+        }
+        .bubble-failed {
+            align-self: flex-end;
+            background: var(--fail-bg);
+            color: var(--red);
+            border-radius: 18px 18px 4px 18px;
+            border: 1px solid rgba(211,47,47,0.25);
+        }
+        .bubble-failed::after { content:" ✗"; font-weight:700; }
+        .bubble img { max-width: 200px; max-height: 200px; border-radius: 12px; display:block; margin-top:4px; }
+
+        .chat-input-bar {
+            padding: 12px 16px;
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            border-top: 1px solid rgba(0,0,0,0.05);
+            flex-shrink: 0;
+        }
+        .chat-input-pill {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--white);
+            border: 2px solid var(--gray-2);
+            border-radius: 99px;
+            padding: 9px 14px;
+            transition: border-color 0.2s;
+        }
+        .chat-input-pill:focus-within { border-color: var(--black); }
+        #chat-text {
+            flex: 1; border:none; outline:none;
+            font-size: 14px; font-family: inherit;
+            background: transparent;
+            resize: none;
+            max-height: 72px;
+            line-height: 1.4;
+        }
+        .chat-icon-btn { background:none; border:none; font-size:18px; cursor:pointer; padding:2px 4px; opacity:0.6; transition:opacity 0.2s; }
+        .chat-icon-btn:hover { opacity:1; }
+        #file-input { display:none; }
+
+        .drop-overlay {
+            position: absolute;
+            inset: 60px 0 0 0;
+            background: rgba(255,255,255,0.94);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--black);
+            border: 3px dashed rgba(0,0,0,0.15);
+            border-radius: 20px;
+            margin: 8px;
+            z-index: 10;
+        }
+        .drop-overlay p { font-size: 14px; font-weight: 500; color: var(--gray-4); }
+
+        /* ===== BROADCAST ===== */
+        .broadcast-body { flex:1; overflow-y:auto; padding: 16px; display:flex; flex-direction:column; gap:8px; }
+        .bc-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: background 0.15s;
+            user-select: none;
+        }
+        .bc-item:hover { background: var(--gray-1); }
+        .checkbox {
+            width: 22px; height: 22px;
+            border: 2px solid var(--gray-2);
+            border-radius: 7px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px;
+            font-weight: 800;
+            color: transparent;
+            flex-shrink: 0;
+            transition: all 0.15s;
+        }
+        .checkbox.on { background: var(--black); border-color: var(--black); color: var(--white); }
+        .bc-name { font-weight: 600; font-size: 14px; }
+        .bc-id { font-size: 11px; color: var(--gray-3); font-family: monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:200px; }
+
+        /* ===== QR CODE DISPLAY ===== */
+        .qr-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            padding: 20px 0;
+        }
+        .qr-box {
+            padding: 20px;
+            background: var(--white);
+            border-radius: 20px;
+            box-shadow: var(--shadow-md);
+            border: 2px solid var(--gray-1);
+        }
+        #qr-canvas { display:block; }
+        .qr-id-text {
+            font-size: 11px;
+            font-family: monospace;
+            color: var(--gray-3);
+            word-break: break-all;
+            text-align: center;
+            padding: 0 10px;
+            line-height: 1.6;
+        }
+        .qr-name-tag {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        /* ===== QR SCANNER ===== */
+        .scanner-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .scanner-viewport {
+            width: 100%;
+            max-width: 340px;
+            aspect-ratio: 1;
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            background: #000;
+        }
+        #scanner-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .scanner-frame {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .scanner-frame-inner {
+            width: 200px; height: 200px;
+            border: 3px solid var(--mint);
+            border-radius: 16px;
+            box-shadow: 0 0 0 4000px rgba(0,0,0,0.35);
+        }
+        .scanner-corner { position: absolute; width: 28px; height: 28px; }
+        .scanner-corner.tl { top: -2px; left: -2px; border-top: 4px solid #fff; border-left: 4px solid #fff; border-radius: 10px 0 0 0; }
+        .scanner-corner.tr { top: -2px; right: -2px; border-top: 4px solid #fff; border-right: 4px solid #fff; border-radius: 0 10px 0 0; }
+        .scanner-corner.bl { bottom: -2px; left: -2px; border-bottom: 4px solid #fff; border-left: 4px solid #fff; border-radius: 0 0 0 10px; }
+        .scanner-corner.br { bottom: -2px; right: -2px; border-bottom: 4px solid #fff; border-right: 4px solid #fff; border-radius: 0 0 10px 0; }
+        .scanner-line {
+            position: absolute;
+            left: 8px; right: 8px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--mint), transparent);
+            animation: scanLine 2s ease-in-out infinite;
+        }
+        @keyframes scanLine {
+            0% { top: 14px; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: calc(100% - 14px); opacity: 0; }
+        }
+        #scanner-canvas { display: none; }
+        .scanner-status { font-size: 13px; color: var(--gray-3); text-align: center; }
+        .scanner-status.ok { color: var(--mint); font-weight: 700; }
+
+        /* ===== SETTINGS ===== */
+        .settings-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: var(--gray-1);
+            border-radius: var(--radius-sm);
+        }
+        .settings-row-label { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+        .settings-row-sub { font-size: 12px; color: var(--gray-3); word-break: break-all; font-family: monospace; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+
+        /* ===== SWITCH TAB ===== */
+        .tab-row {
+            display: flex;
+            gap: 8px;
+            background: var(--gray-1);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 18px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 9px;
+            border: none;
+            border-radius: 9px;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--gray-3);
+        }
+        .tab-btn.active { background: var(--white); color: var(--black); box-shadow: var(--shadow-sm); }
+
+        /* ===== STATUS TOAST ===== */
+        #toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--black);
+            color: var(--white);
+            padding: 10px 20px;
+            border-radius: 99px;
+            font-size: 13px;
+            font-weight: 500;
+            z-index: 99999;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        /* ===== PWA INSTALL BANNER ===== */
+        #install-banner {
+            position: fixed;
+            bottom: 20px;
+            left: 16px;
+            right: 16px;
+            background: var(--white);
+            border: 2px solid var(--gray-2);
+            border-radius: 20px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: var(--shadow-lg);
+            z-index: 5000;
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform:translateY(20px); opacity:0; }
+            to { transform:translateY(0); opacity:1; }
+        }
+        .install-icon { font-size: 28px; flex-shrink: 0; }
+        .install-text { flex:1; }
+        .install-title { font-weight: 700; font-size: 14px; }
+        .install-sub { font-size: 12px; color: var(--gray-3); margin-top: 1px; }
+    </style>
+</head>
+<body>
+
+    <!-- ====== AUTH SCREEN ====== -->
+    <div id="screen-auth" class="screen">
+        <div class="auth-inner" style="margin:auto;">
+            <div class="auth-badge">
+                <div class="auth-icon">💬</div>
+                <div>
+                    <div class="auth-heading">IND-CHAT<br>P2P PRO</div>
+                    <div class="auth-tagline">Enkripsi lokal. Zero cloud.</div>
+                </div>
+            </div>
+
+            <div class="input-wrap">
+                <label>NAMA PENGGUNA</label>
+                <input type="text" class="input-field" id="auth-username"
+                    placeholder="Masukkan nama Anda"
+                    autocomplete="off" spellcheck="false"
+                    onkeydown="if(event.key==='Enter') app.registerUser()">
+            </div>
+
+            <button class="btn-pill" style="width:100%;" onclick="app.registerUser()">
+                Buat Identitas →
+            </button>
+
+            <p style="font-size:11px;color:#ccc;text-align:center;line-height:1.5;">
+                Identitas dibuat lokal · SHA-256 · Tidak ada server
+            </p>
+        </div>
+    </div>
+
+    <!-- ====== DASHBOARD SCREEN ====== -->
+    <div id="screen-dashboard" class="screen hidden">
+        <div class="top-bar">
+            <div>
+                <div class="top-bar-title">Kontak</div>
+                <div id="dash-username" style="font-size:12px;color:var(--gray-3);margin-top:1px;"></div>
+            </div>
+            <div class="top-bar-actions">
+                <button class="btn-circle sm" title="QR Saya" onclick="app.showMyQR()">🪪</button>
+                <button class="btn-circle sm" title="Tambah Kontak" onclick="app.openAddContact()">➕</button>
+                <button class="btn-circle sm" title="Siaran" onclick="app.showBroadcast()">📢</button>
+                <button class="btn-circle sm" title="Setelan" onclick="app.showSettings()">⚙️</button>
+            </div>
+        </div>
+        <div id="contacts-list" class="contacts-list"></div>
+    </div>
+
+    <!-- ====== CHAT ROOM SCREEN ====== -->
+    <div id="screen-chat" class="screen hidden">
+        <div class="chat-header">
+            <button class="btn-circle sm" onclick="app.backToDash()">←</button>
+            <div style="flex:1;min-width:0;">
+                <div class="chat-header-name" id="chat-partner-name"></div>
+                <div class="chat-header-status" id="chat-partner-status"></div>
+            </div>
+        </div>
+
+        <div id="chat-messages" class="chat-messages"></div>
+
+        <div class="chat-input-bar">
+            <div class="chat-input-pill">
+                <textarea id="chat-text" placeholder="Pesan..." rows="1"
+                    onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();app.sendText();}"></textarea>
+                <button class="chat-icon-btn" onclick="document.getElementById('file-input').click()">🖼️</button>
+            </div>
+            <button class="btn-pill" style="padding:11px 18px;" onclick="app.sendText()">
+                ↑
+            </button>
+        </div>
+
+        <input type="file" id="file-input" accept="image/*" onchange="app.handleImage(event)">
+        <div id="drop-overlay" class="drop-overlay hidden">
+            <span>📥</span>
+            <p>Lepaskan gambar di sini</p>
+        </div>
+    </div>
+
+    <!-- ====== BROADCAST SCREEN ====== -->
+    <div id="screen-broadcast" class="screen hidden">
+        <div class="top-bar">
+            <button class="btn-circle sm" onclick="app.backToDash()">←</button>
+            <div style="flex:1;padding-left:10px;">
+                <div class="top-bar-title" style="font-size:18px;">Siaran Masal</div>
+                <div id="bc-selected-count" style="font-size:12px;color:var(--gray-3);">Pilih penerima</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="input-wrap" style="padding:12px 16px 0;">
+                <label>PESAN SIARAN</label>
+                <textarea class="input-field" id="bc-message" placeholder="Tulis pesan siaran..." rows="3"
+                    style="resize:none;border-radius:16px;"></textarea>
+            </div>
+        </div>
+
+        <div id="bc-contacts" class="broadcast-body"></div>
+
+        <div style="padding:14px 16px;border-top:1px solid rgba(0,0,0,0.05);display:flex;gap:10px;">
+            <button class="btn-pill ghost" style="flex:1;" onclick="app.backToDash()">Batal</button>
+            <button class="btn-pill mint" style="flex:1;" onclick="app.executeBroadcast()">Kirim Siaran</button>
+        </div>
+    </div>
+
+    <!-- ====== MODAL: ADD CONTACT ====== -->
+    <div id="modal-add-contact" class="modal-overlay hidden">
+        <div class="modal-sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Tambah Kontak</div>
+
+            <div class="tab-row">
+                <button class="tab-btn active" id="tab-manual-btn" onclick="app.switchAddTab('manual')">✏️ Manual</button>
+                <button class="tab-btn" id="tab-scan-btn" onclick="app.switchAddTab('scan')">📷 Scan QR</button>
+            </div>
+
+            <!-- Manual Tab -->
+            <div id="tab-manual">
+                <div class="input-wrap" style="margin-bottom:16px;">
+                    <label>ID PUBLIK TEMAN</label>
+                    <input type="text" class="input-field" id="contact-id-input"
+                        placeholder="Tempel ID publik di sini..."
+                        autocomplete="off" spellcheck="false"
+                        style="font-size:12px;font-family:monospace;"
+                        onkeydown="if(event.key==='Enter') app.doConnect()">
+                </div>
+                <button class="btn-pill" style="width:100%;" onclick="app.doConnect()">
+                    Hubungkan
+                </button>
+            </div>
+
+            <!-- Scan QR Tab -->
+            <div id="tab-scan" class="scanner-wrap hidden">
+                <div class="scanner-viewport">
+                    <video id="scanner-video" autoplay playsinline muted></video>
+                    <div class="scanner-frame">
+                        <div class="scanner-frame-inner" style="position:relative;">
+                            <div class="scanner-corner tl"></div>
+                            <div class="scanner-corner tr"></div>
+                            <div class="scanner-corner bl"></div>
+                            <div class="scanner-corner br"></div>
+                            <div class="scanner-line"></div>
+                        </div>
+                    </div>
+                </div>
+                <canvas id="scanner-canvas"></canvas>
+                <div id="scanner-status" class="scanner-status">Mengarahkan kamera ke QR Code...</div>
+                <button class="btn-pill ghost" style="width:100%;margin-top:4px;" onclick="app.stopScanner();app.closeModal('modal-add-contact')">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== MODAL: MY QR CODE ====== -->
+    <div id="modal-my-qr" class="modal-overlay hidden">
+        <div class="modal-sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title" style="text-align:center;">ID Publik Saya</div>
+
+            <div class="qr-wrapper">
+                <div class="qr-name-tag" id="qr-my-name"></div>
+                <div class="qr-box">
+                    <div id="qr-container"></div>
+                </div>
+                <p class="qr-id-text" id="qr-id-text"></p>
+                <div style="display:flex;gap:10px;width:100%;">
+                    <button class="btn-pill ghost" style="flex:1;" onclick="app.copyMyId()">📋 Salin ID</button>
+                    <button class="btn-pill" style="flex:1;" onclick="app.closeModal('modal-my-qr')">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== MODAL: TUTORIAL / ZERO CLOUD ====== -->
+    <div id="modal-tutorial" class="modal-overlay hidden">
+        <div class="modal-sheet center">
+            <div style="font-size:40px;text-align:center;margin-bottom:16px;">🔒</div>
+            <div class="sheet-title" style="text-align:center;">Penting: Data Anda</div>
+            <div class="sheet-sub" style="text-align:center;">
+                Aplikasi ini menggunakan sistem <strong>Zero Cloud Storage</strong>.
+                Semua data chat tersimpan <strong>hanya di perangkat ini</strong>.
+                <br><br>
+                <span style="color:var(--red);font-weight:600;">⚠️ Jika aplikasi dihapus atau Clear Data dipilih, akun dan seluruh riwayat chat hilang permanen tanpa pemulihan.</span>
+                <br><br>
+                Bagikan ID Publik Anda ke teman untuk mulai mengobrol.
+            </div>
+            <button class="btn-pill" style="width:100%;" onclick="app.closeTutorial()">
+                Saya Mengerti
+            </button>
+        </div>
+    </div>
+
+    <!-- ====== MODAL: SETTINGS ====== -->
+    <div id="modal-settings" class="modal-overlay hidden">
+        <div class="modal-sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Setelan</div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+                <div class="settings-row">
+                    <div>
+                        <div class="settings-row-label">Nama Saya</div>
+                        <div id="s-username" class="settings-row-sub" style="font-family:inherit;font-size:14px;"></div>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <div style="flex:1;min-width:0;margin-right:10px;">
+                        <div class="settings-row-label">ID Publik</div>
+                        <div id="s-pubid" class="settings-row-sub"></div>
+                    </div>
+                    <button class="btn-circle sm" onclick="app.copyMyId()">📋</button>
+                </div>
+                <div class="settings-row">
+                    <div>
+                        <div class="settings-row-label">Versi</div>
+                        <div class="settings-row-sub" style="font-family:inherit;">v2.0.0 PWA Edition</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <button class="btn-pill ghost" style="width:100%;" onclick="app.showMyQR()">🪪 Tampilkan QR ID Saya</button>
+                <button class="btn-pill danger" style="width:100%;" onclick="app.confirmNuke()">🗑️ Hapus Semua Data</button>
+                <button class="btn-pill ghost" style="width:100%;" onclick="app.closeModal('modal-settings')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== MODAL: NUKE CONFIRM ====== -->
+    <div id="modal-nuke" class="modal-overlay hidden">
+        <div class="modal-sheet center">
+            <div style="font-size:36px;text-align:center;margin-bottom:12px;">💣</div>
+            <div class="sheet-title" style="color:var(--red);text-align:center;">Hapus Semua Data?</div>
+            <div class="sheet-sub" style="text-align:center;">
+                Tindakan ini menghapus <strong>semua identitas, kontak, dan riwayat chat</strong> dari perangkat ini secara permanen. <br><strong>Tidak bisa dibatalkan.</strong>
+            </div>
+            <div style="display:flex;gap:10px;">
+                <button class="btn-pill ghost" style="flex:1;" onclick="app.closeModal('modal-nuke')">Batalkan</button>
+                <button class="btn-pill danger" style="flex:1;" onclick="app.nukeStorage()">Hapus Selamanya</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== TOAST NOTIFICATION ====== -->
+    <div id="toast" class="hidden"></div>
+
+    <!-- ====== PWA INSTALL BANNER ====== -->
+    <div id="install-banner" class="hidden">
+        <div class="install-icon">📲</div>
+        <div class="install-text">
+            <div class="install-title">Pasang IND-CHAT</div>
+            <div class="install-sub">Tambahkan ke layar utama untuk akses cepat</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button class="btn-pill" style="padding:9px 16px;font-size:13px;" id="install-btn">Pasang</button>
+            <button class="btn-circle sm" onclick="document.getElementById('install-banner').classList.add('hidden')">✕</button>
+        </div>
+    </div>
+
+    <!-- ============================
+         JAVASCRIPT APPLICATION CORE
+         ============================ -->
+    <script>
+    // ============================================================
+    //  SECTION 1: PWA SETUP (Manifest + Service Worker via Blob)
+    // ============================================================
+    (function initPWA() {
+        // --- Generate app icon via canvas ---
+        function generateIcon(size) {
+            const c = document.createElement('canvas');
+            c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            const r = size * 0.22;
+            ctx.beginPath();
+            ctx.moveTo(r, 0);
+            ctx.lineTo(size - r, 0);
+            ctx.quadraticCurveTo(size, 0, size, r);
+            ctx.lineTo(size, size - r);
+            ctx.quadraticCurveTo(size, size, size - r, size);
+            ctx.lineTo(r, size);
+            ctx.quadraticCurveTo(0, size, 0, size - r);
+            ctx.lineTo(0, r);
+            ctx.quadraticCurveTo(0, 0, r, 0);
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(0, 0, size, size);
+            grad.addColorStop(0, '#7ee7b8');
+            grad.addColorStop(1, '#93f5ec');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            const fs = size * 0.45;
+            ctx.font = `${fs}px serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('💬', size / 2, size / 2 + fs * 0.05);
+            return c.toDataURL('image/png');
+        }
+
+        const icon192 = generateIcon(192);
+        const icon512 = generateIcon(512);
+
+        // --- Inject manifest as blob ---
+        const manifest = {
+            name: 'IND-CHAT P2P PRO',
+            short_name: 'IND-CHAT',
+            description: 'Aplikasi pesan P2P terenkripsi tanpa cloud',
+            start_url: './',
+            scope: './',
+            display: 'standalone',
+            orientation: 'portrait-primary',
+            background_color: '#ffffff',
+            theme_color: '#000000',
+            categories: ['communication', 'utilities'],
+            icons: [
+                { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+            ]
+        };
+
+        const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const mUrl = URL.createObjectURL(mBlob);
+        const mLink = document.createElement('link');
+        mLink.rel = 'manifest'; mLink.href = mUrl;
+        document.head.appendChild(mLink);
+
+        // Apple touch icon
+        const aLink = document.createElement('link');
+        aLink.rel = 'apple-touch-icon'; aLink.href = icon192;
+        document.head.appendChild(aLink);
+
+        // --- Register Service Worker from sw.js (must be same-origin, blob not supported) ---
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js', { scope: './' })
+                .then(reg => {
+                    console.log('[SW] Registered, scope:', reg.scope);
+                    reg.addEventListener('updatefound', () => {
+                        const nw = reg.installing;
+                        nw.addEventListener('statechange', () => {
+                            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                                console.log('[SW] Update tersedia');
+                            }
+                        });
+                    });
+                })
+                .catch(() => {
+                    // sw.js tidak ditemukan atau dijalankan dari file:// — tidak masalah, app tetap berjalan
+                    console.info('[SW] sw.js tidak tersedia. Offline cache dinonaktifkan.');
+                });
+        }
+    })();
+
+    // ============================================================
+    //  SECTION 2: MAIN APPLICATION
+    // ============================================================
+    const app = (() => {
+        // --- State ---
+        const S = {
+            myId: null,
+            myName: null,
+            mySeed: null,
+            peer: null,
+            conns: {},           // { peerId: conn }
+            chatWith: null,      // current partner id
+            chatWithName: null,
+            bcSelected: new Set(),
+            scannerStream: null,
+            scannerRaf: null,
+            deferredInstall: null,
+        };
+
+        // --- Stores (LocalForage) ---
+        const DB = {
+            settings: null,
+            contacts: null,
+            messages: null,
+        };
+
+        // ---- INIT ----
+        async function init() {
+            DB.settings = localforage.createInstance({ name: 'IND_CHAT_P2P', storeName: 'settings' });
+            DB.contacts = localforage.createInstance({ name: 'IND_CHAT_P2P', storeName: 'contacts' });
+            DB.messages = localforage.createInstance({ name: 'IND_CHAT_P2P', storeName: 'messages' });
+
+            // Listen for PWA install prompt
+            window.addEventListener('beforeinstallprompt', e => {
+                e.preventDefault();
+                S.deferredInstall = e;
+                const banner = document.getElementById('install-banner');
+                banner.classList.remove('hidden');
+                document.getElementById('install-btn').onclick = async () => {
+                    banner.classList.add('hidden');
+                    if (S.deferredInstall) {
+                        S.deferredInstall.prompt();
+                        const { outcome } = await S.deferredInstall.userChoice;
+                        S.deferredInstall = null;
+                    }
+                };
+            });
+
+            // Keyboard viewport handler
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => {
+                    document.body.style.height = window.visualViewport.height + 'px';
+                    scrollChatBottom();
+                });
+            }
+
+            // Chat drag-drop
+            setupDragDrop();
+
+            // Load profile
+            try {
+                const profile = await DB.settings.getItem('user_profile');
+                if (!profile) {
+                    showScreen('screen-auth');
+                } else {
+                    S.myId = profile.public_id;
+                    S.myName = profile.username;
+                    S.mySeed = profile.private_seed;
+                    initPeer();
+                    showScreen('screen-dashboard');
+                    loadDashboard();
+                }
+            } catch (e) {
+                showScreen('screen-auth');
+            }
+        }
+
+        // ---- REGISTRATION ----
+        async function registerUser() {
+            const name = document.getElementById('auth-username').value.trim();
+            if (!name || name.length < 2) { toast('Nama minimal 2 karakter'); return; }
+
+            const seed = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+                             .map(b => b.toString(16).padStart(2, '0')).join('');
+            const publicId = CryptoJS.SHA256(name + Date.now() + seed).toString();
+
+            const profile = { username: name, public_id: publicId, private_seed: seed };
+            await DB.settings.setItem('user_profile', profile);
+
+            S.myId = publicId; S.myName = name; S.mySeed = seed;
+
+            initPeer();
+            openModal('modal-tutorial');
+        }
+
+        function closeTutorial() {
+            closeModal('modal-tutorial');
+            showScreen('screen-dashboard');
+            loadDashboard();
+        }
+
+        // ---- PEER (WebRTC) ----
+        function initPeer() {
+            try {
+                S.peer = new Peer(S.myId, {
+                    config: { iceServers: [
+                        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }
+                    ]}
+                });
+                S.peer.on('connection', handleIncomingConn);
+                S.peer.on('error', err => console.warn('[Peer]', err.type, err.message));
+            } catch (e) { console.error('[Peer Init]', e); }
+        }
+
+        function handleIncomingConn(conn) {
+            const pid = conn.peer;
+            conn.on('open', () => { S.conns[pid] = conn; updateContactOnline(pid, true); });
+            conn.on('data', d => handleData(pid, d));
+            conn.on('close', () => { delete S.conns[pid]; updateContactOnline(pid, false); });
+            conn.on('error', () => { delete S.conns[pid]; updateContactOnline(pid, false); });
+        }
+
+        async function handleData(fromId, rawData) {
+            let msg;
+            try { msg = JSON.parse(rawData); } catch { return; }
+
+            if (msg.type === 'HANDSHAKE') {
+                await DB.contacts.setItem(fromId, {
+                    public_id: fromId,
+                    display_name: msg.sender_name,
+                    status: 'online',
+                    last_seen: Date.now()
+                });
+                // Reply handshake
+                if (S.conns[fromId] && S.conns[fromId].open) {
+                    S.conns[fromId].send(JSON.stringify({ type: 'HANDSHAKE', sender_name: S.myName }));
+                }
+                loadDashboard();
+                return;
+            }
+
+            if (msg.type === 'TEXT' || msg.type === 'IMAGE') {
+                let content;
+                try { content = decryptMsg(msg.payload, fromId); } catch { content = '[Pesan terenkripsi]'; }
+                const rec = {
+                    id: uuid(), chat_room_id: fromId, sender_id: fromId,
+                    message_type: msg.type.toLowerCase(), content,
+                    timestamp: Date.now(), status: 'received'
+                };
+                await DB.messages.setItem(rec.id, rec);
+                if (S.chatWith === fromId) renderBubble(rec);
+            }
+        }
+
+        // ---- ADD CONTACT / CONNECT ----
+        async function doConnect() {
+            const targetId = document.getElementById('contact-id-input').value.trim();
+            if (!targetId || targetId === S.myId) { toast('ID tidak valid'); return; }
+
+            const existing = await DB.contacts.getItem(targetId);
+            if (existing) { toast('Kontak sudah ada'); closeModal('modal-add-contact'); return; }
+
+            try {
+                const conn = S.peer.connect(targetId, { reliable: true });
+                S.conns[targetId] = conn;
+
+                conn.on('open', async () => {
+                    conn.send(JSON.stringify({ type: 'HANDSHAKE', sender_name: S.myName }));
+                    await DB.contacts.setItem(targetId, {
+                        public_id: targetId, display_name: 'Menunggu nama...',
+                        status: 'online', last_seen: Date.now()
+                    });
+                    closeModal('modal-add-contact');
+                    loadDashboard();
+                    toast('Permintaan koneksi dikirim');
+                });
+                conn.on('data', d => handleData(targetId, d));
+                conn.on('close', () => { delete S.conns[targetId]; updateContactOnline(targetId, false); });
+                conn.on('error', () => { delete S.conns[targetId]; updateContactOnline(targetId, false); });
+
+            } catch (e) {
+                toast('Gagal menghubungi peer');
+            }
+        }
+
+        async function updateContactOnline(peerId, isOnline) {
+            const c = await DB.contacts.getItem(peerId);
+            if (c) {
+                c.status = isOnline ? 'online' : 'offline';
+                c.last_seen = Date.now();
+                await DB.contacts.setItem(peerId, c);
+                loadDashboard();
+                if (S.chatWith === peerId) {
+                    document.getElementById('chat-partner-status').textContent =
+                        isOnline ? '🟢 Online' : '⚫ Offline';
+                }
+            }
+        }
+
+        // ---- DASHBOARD ----
+        async function loadDashboard() {
+            document.getElementById('dash-username').textContent = S.myName || '';
+            const keys = await DB.contacts.keys();
+            const contacts = (await Promise.all(keys.map(k => DB.contacts.getItem(k)))).filter(Boolean);
+            const el = document.getElementById('contacts-list');
+
+            if (!contacts.length) {
+                el.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">👥</div>
+                        <div class="empty-title">Belum ada kontak</div>
+                        <div style="font-size:12px;color:#ccc;margin-top:4px;">Tekan + atau pindai QR teman</div>
+                    </div>`;
+                return;
+            }
+
+            el.innerHTML = contacts.map(c => `
+                <div class="glass-card contact-card" onclick="app.openChat('${esc(c.public_id)}','${esc(c.display_name)}')">
+                    <div class="contact-avatar">${(c.display_name || '?')[0].toUpperCase()}</div>
+                    <div class="contact-body">
+                        <div class="contact-name">${esc(c.display_name)}</div>
+                        <div class="contact-meta">
+                            <div class="dot ${c.status === 'online' ? 'online' : ''}"></div>
+                            ${c.status === 'online' ? 'Online' : 'Offline'}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ---- CHAT ROOM ----
+        async function openChat(partnerId, partnerName) {
+            S.chatWith = partnerId;
+            S.chatWithName = partnerName;
+            document.getElementById('chat-partner-name').textContent = partnerName;
+
+            const conn = S.conns[partnerId];
+            document.getElementById('chat-partner-status').textContent =
+                (conn && conn.open) ? '🟢 Online' : '⚫ Offline';
+
+            showScreen('screen-chat');
+            await loadChatMessages(partnerId);
+        }
+
+        async function loadChatMessages(partnerId) {
+            const keys = await DB.messages.keys();
+            const msgs = (await Promise.all(keys.map(k => DB.messages.getItem(k))))
+                .filter(m => m && m.chat_room_id === partnerId)
+                .sort((a, b) => a.timestamp - b.timestamp);
+            const el = document.getElementById('chat-messages');
+            el.innerHTML = '';
+            msgs.forEach(renderBubble);
+            scrollChatBottom();
+        }
+
+        function renderBubble(rec) {
+            const el = document.getElementById('chat-messages');
+            const isMine = rec.sender_id === S.myId;
+            let cls = isMine ? 'bubble-sent' : 'bubble-recv';
+            if (rec.status === 'failed') cls = 'bubble-failed';
+
+            const div = document.createElement('div');
+            div.className = `bubble ${cls}`;
+
+            if (rec.message_type === 'image') {
+                if (rec.status === 'failed') {
+                    div.textContent = 'Gagal: Kontak Offline';
+                } else {
+                    const img = document.createElement('img');
+                    img.src = rec.content;
+                    img.onerror = () => img.alt = '[Gambar tidak tersedia]';
+                    div.appendChild(img);
+                }
+            } else {
+                div.textContent = rec.status === 'failed' ? 'Gagal: Kontak Offline' : rec.content;
+            }
+
+            el.appendChild(div);
+            scrollChatBottom();
+        }
+
+        async function sendText() {
+            const input = document.getElementById('chat-text');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            input.style.height = 'auto';
+
+            const partnerId = S.chatWith;
+            const conn = S.conns[partnerId];
+            const online = conn && conn.open;
+
+            const rec = {
+                id: uuid(), chat_room_id: partnerId,
+                sender_id: S.myId, message_type: 'text',
+                content: text, timestamp: Date.now(),
+                status: online ? 'sent' : 'failed'
+            };
+
+            if (online) {
+                try {
+                    const payload = encryptMsg(text, partnerId);
+                    conn.send(JSON.stringify({ type: 'TEXT', sender_name: S.myName, payload }));
+                } catch (e) { rec.status = 'failed'; }
+            }
+
+            await DB.messages.setItem(rec.id, rec);
+            renderBubble(rec);
+        }
+
+        async function handleImage(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            ev.target.value = '';
+
+            const partnerId = S.chatWith;
+            const conn = S.conns[partnerId];
+            const online = conn && conn.open;
+
+            let base64;
+            try {
+                base64 = await fileToB64(file);
+            } catch { toast('Gagal membaca gambar'); return; }
+
+            const rec = {
+                id: uuid(), chat_room_id: partnerId,
+                sender_id: S.myId, message_type: 'image',
+                content: base64, timestamp: Date.now(),
+                status: online ? 'sent' : 'failed'
+            };
+
+            if (online) {
+                try {
+                    const payload = encryptMsg(base64, partnerId);
+                    conn.send(JSON.stringify({ type: 'IMAGE', sender_name: S.myName, payload }));
+                } catch (e) { rec.status = 'failed'; }
+            }
+
+            await DB.messages.setItem(rec.id, rec);
+            renderBubble(rec);
+        }
+
+        // ---- BROADCAST ----
+        async function showBroadcast() {
+            S.bcSelected.clear();
+            showScreen('screen-broadcast');
+            const keys = await DB.contacts.keys();
+            const contacts = (await Promise.all(keys.map(k => DB.contacts.getItem(k)))).filter(Boolean);
+
+            const el = document.getElementById('bc-contacts');
+            if (!contacts.length) {
+                el.innerHTML = '<div class="empty-state"><div class="empty-title">Tidak ada kontak</div></div>';
+                return;
+            }
+            renderBcList(contacts);
+        }
+
+        function renderBcList(contacts) {
+            const el = document.getElementById('bc-contacts');
+            el.innerHTML = contacts.map(c => `
+                <div class="bc-item" onclick="app.toggleBc('${esc(c.public_id)}')">
+                    <div class="checkbox ${S.bcSelected.has(c.public_id) ? 'on' : ''}">✓</div>
+                    <div style="flex:1;min-width:0;">
+                        <div class="bc-name">${esc(c.display_name)}</div>
+                        <div class="bc-id">${c.public_id}</div>
+                    </div>
+                    <div class="dot ${c.status === 'online' ? 'online' : ''}"></div>
+                </div>
+            `).join('');
+            document.getElementById('bc-selected-count').textContent =
+                S.bcSelected.size ? `${S.bcSelected.size} dipilih` : 'Pilih penerima';
+        }
+
+        async function toggleBc(id) {
+            S.bcSelected.has(id) ? S.bcSelected.delete(id) : S.bcSelected.add(id);
+            const keys = await DB.contacts.keys();
+            const contacts = (await Promise.all(keys.map(k => DB.contacts.getItem(k)))).filter(Boolean);
+            renderBcList(contacts);
+        }
+
+        async function executeBroadcast() {
+            if (!S.bcSelected.size) { toast('Pilih minimal 1 kontak'); return; }
+            const msg = document.getElementById('bc-message').value.trim();
+            if (!msg) { toast('Tulis pesan terlebih dahulu'); return; }
+
+            let sent = 0, failed = 0;
+            for (const targetId of S.bcSelected) {
+                const conn = S.conns[targetId];
+                const online = conn && conn.open;
+                const rec = {
+                    id: uuid(), chat_room_id: targetId,
+                    sender_id: S.myId, message_type: 'text',
+                    content: msg, timestamp: Date.now(),
+                    status: online ? 'sent' : 'failed'
+                };
+                if (online) {
+                    try {
+                        conn.send(JSON.stringify({ type: 'TEXT', sender_name: S.myName, payload: encryptMsg(msg, targetId) }));
+                        sent++;
+                    } catch { rec.status = 'failed'; failed++; }
+                } else { failed++; }
+                await DB.messages.setItem(rec.id, rec);
+            }
+
+            toast(`Terkirim: ${sent}, Gagal: ${failed}`);
+            document.getElementById('bc-message').value = '';
+            S.bcSelected.clear();
+            backToDash();
+        }
+
+        // ---- QR CODE DISPLAY ----
+        function showMyQR() {
+            closeModal('modal-settings');
+            const name = S.myName || '';
+            const id = S.myId || '';
+
+            document.getElementById('qr-my-name').textContent = name;
+            document.getElementById('qr-id-text').textContent = id;
+
+            // Clear previous QR
+            const container = document.getElementById('qr-container');
+            container.innerHTML = '';
+
+            // Generate QR
+            new QRCode(container, {
+                text: id,
+                width: 220,
+                height: 220,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            openModal('modal-my-qr');
+        }
+
+        // ---- QR SCANNER ----
+        function openAddContact() {
+            document.getElementById('contact-id-input').value = '';
+            switchAddTab('manual');
+            openModal('modal-add-contact');
+        }
+
+        function switchAddTab(tab) {
+            const isManual = tab === 'manual';
+            document.getElementById('tab-manual-btn').classList.toggle('active', isManual);
+            document.getElementById('tab-scan-btn').classList.toggle('active', !isManual);
+            document.getElementById('tab-manual').classList.toggle('hidden', !isManual);
+            document.getElementById('tab-scan').classList.toggle('hidden', isManual);
+
+            if (!isManual) {
+                startScanner();
+            } else {
+                stopScanner();
+            }
+        }
+
+        async function startScanner() {
+            const statusEl = document.getElementById('scanner-status');
+            statusEl.textContent = 'Meminta akses kamera...';
+            statusEl.className = 'scanner-status';
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 640 } }
+                });
+                S.scannerStream = stream;
+
+                const video = document.getElementById('scanner-video');
+                video.srcObject = stream;
+                await video.play();
+
+                statusEl.textContent = 'Arahkan kamera ke QR Code teman Anda';
+                tickScan();
+            } catch (err) {
+                console.warn('[Scanner]', err);
+                statusEl.textContent = `Kamera tidak tersedia: ${err.message}`;
+            }
+        }
+
+        function tickScan() {
+            const video = document.getElementById('scanner-video');
+            const canvas = document.getElementById('scanner-canvas');
+
+            if (!S.scannerStream) return;
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                const w = video.videoWidth;
+                const h = video.videoHeight;
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0, w, h);
+                const imageData = ctx.getImageData(0, 0, w, h);
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                    inversionAttempts: 'dontInvert'
+                });
+
+                if (code && code.data && code.data.length === 64 && /^[a-f0-9]+$/.test(code.data)) {
+                    const scannedId = code.data;
+                    const statusEl = document.getElementById('scanner-status');
+                    statusEl.textContent = '✓ QR Code terdeteksi!';
+                    statusEl.className = 'scanner-status ok';
+
+                    stopScanner();
+
+                    // Auto-fill and connect
+                    document.getElementById('contact-id-input').value = scannedId;
+                    switchAddTab('manual');
+
+                    setTimeout(() => {
+                        const statusEl2 = document.getElementById('scanner-status');
+                        if (statusEl2) statusEl2.textContent = '';
+                        doConnect();
+                    }, 500);
+                    return;
+                }
+            }
+
+            S.scannerRaf = requestAnimationFrame(tickScan);
+        }
+
+        function stopScanner() {
+            if (S.scannerRaf) { cancelAnimationFrame(S.scannerRaf); S.scannerRaf = null; }
+            if (S.scannerStream) {
+                S.scannerStream.getTracks().forEach(t => t.stop());
+                S.scannerStream = null;
+            }
+            const video = document.getElementById('scanner-video');
+            if (video) { video.srcObject = null; }
+        }
+
+        // ---- SETTINGS ----
+        function showSettings() {
+            document.getElementById('s-username').textContent = S.myName || '';
+            document.getElementById('s-pubid').textContent = S.myId ? S.myId.substring(0, 32) + '...' : '';
+            openModal('modal-settings');
+        }
+
+        function copyMyId() {
+            if (!S.myId) return;
+            navigator.clipboard.writeText(S.myId)
+                .then(() => toast('ID berhasil disalin'))
+                .catch(() => {
+                    const ta = document.createElement('textarea');
+                    ta.value = S.myId;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    toast('ID berhasil disalin');
+                });
+        }
+
+        function confirmNuke() {
+            closeModal('modal-settings');
+            openModal('modal-nuke');
+        }
+
+        async function nukeStorage() {
+            try {
+                await Promise.all([DB.settings.clear(), DB.contacts.clear(), DB.messages.clear()]);
+                localStorage.clear();
+                sessionStorage.clear();
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+                window.location.reload();
+            } catch (e) { toast('Gagal menghapus data'); }
+        }
+
+        // ---- ENCRYPTION ----
+        function encryptMsg(plaintext, partnerId) {
+            const key = CryptoJS.SHA256(S.mySeed + partnerId).toString();
+            return CryptoJS.AES.encrypt(plaintext, key).toString();
+        }
+
+        function decryptMsg(cipher, senderId) {
+            const key = CryptoJS.SHA256(S.mySeed + senderId).toString();
+            const bytes = CryptoJS.AES.decrypt(cipher, key);
+            return bytes.toString(CryptoJS.enc.Utf8);
+        }
+
+        // ---- UI HELPERS ----
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if (id !== 'screen-chat') stopScanner();
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+            if (id === 'modal-add-contact') stopScanner();
+        }
+
+        function backToDash() {
+            S.chatWith = null;
+            S.chatWithName = null;
+            stopScanner();
+            showScreen('screen-dashboard');
+        }
+
+        function scrollChatBottom() {
+            const el = document.getElementById('chat-messages');
+            if (el) el.scrollTop = el.scrollHeight;
+        }
+
+        let toastTimer;
+        function toast(msg, dur = 2200) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), dur);
+        }
+
+        function setupDragDrop() {
+            const chatScreen = document.getElementById('screen-chat');
+            const overlay = document.getElementById('drop-overlay');
+
+            chatScreen.addEventListener('dragover', e => { e.preventDefault(); overlay.classList.remove('hidden'); });
+            overlay.addEventListener('dragleave', () => overlay.classList.add('hidden'));
+            overlay.addEventListener('drop', e => {
+                e.preventDefault();
+                overlay.classList.add('hidden');
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) {
+                    handleImage({ target: { files: [file] } });
+                }
+            });
+        }
+
+        // ---- UTILITIES ----
+        function uuid() {
+            return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
+                (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+        }
+
+        function esc(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function fileToB64(file) {
+            return new Promise((res, rej) => {
+                const r = new FileReader();
+                r.onload = () => res(r.result);
+                r.onerror = () => rej(new Error('Read failed'));
+                r.readAsDataURL(file);
+            });
+        }
+
+        // Auto-resize textarea
+        document.addEventListener('DOMContentLoaded', () => {
+            const ta = document.getElementById('chat-text');
+            if (ta) ta.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 72) + 'px';
+            });
+        });
+
+        // Public API
+        return {
+            init,
+            registerUser,
+            closeTutorial,
+            doConnect,
+            loadDashboard,
+            openChat,
+            sendText,
+            handleImage,
+            showBroadcast,
+            toggleBc,
+            executeBroadcast,
+            showMyQR,
+            openAddContact,
+            switchAddTab,
+            stopScanner,
+            showSettings,
+            copyMyId,
+            confirmNuke,
+            nukeStorage,
+            backToDash,
+            openModal,
+            closeModal,
+        };
+    })();
+
+    document.addEventListener('DOMContentLoaded', () => app.init());
+    </script>
+</body>
+</html>
