@@ -1015,7 +1015,9 @@
 
             const seed = Array.from(crypto.getRandomValues(new Uint8Array(24)))
                              .map(b => b.toString(16).padStart(2, '0')).join('');
-            const publicId = CryptoJS.SHA256(name + Date.now() + seed).toString();
+            const publicId = CryptoJS.SHA256(name + Date.now() + seed)
+    .toString()
+    .substring(0, 24);
 
             const profile = { username: name, public_id: publicId, private_seed: seed };
             await DB.settings.setItem('user_profile', profile);
@@ -1036,13 +1038,50 @@
         function initPeer() {
             try {
                 S.peer = new Peer(S.myId, {
-                    config: { iceServers: [
-                        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }
-                    ]}
+                    host: '0.peerjs.com',
+                    port: 443,
+                    secure: true,
+                    path: '/',
+                    pingInterval: 3000,
+
+                    config: {
+                        iceServers: [
+                            {
+                                urls: 'stun:stun.l.google.com:19302'
+                            },
+                            {
+                                urls: 'stun:global.stun.twilio.com:3478'
+                            },
+                            {
+                                urls: 'turn:openrelay.metered.ca:80',
+                                username: 'openrelayproject',
+                                credential: 'openrelayproject'
+                            }
+                        ]
+                    }
                 });
+
+                S.peer.on('open', id => {
+                    console.log('[PEER OPEN]', id);
+                    toast('Peer aktif');
+                });
+
                 S.peer.on('connection', handleIncomingConn);
-                S.peer.on('error', err => console.warn('[Peer]', err.type, err.message));
-            } catch (e) { console.error('[Peer Init]', e); }
+
+                S.peer.on('disconnected', () => {
+                    console.warn('Peer disconnected');
+                    toast('Koneksi peer terputus');
+                });
+
+                S.peer.on('error', err => {
+                    console.error('[Peer Error]', err);
+                    toast('Peer error: ' + err.type);
+                });
+
+            } catch (e) {
+                console.error('[Peer Init]', e);
+                toast('Gagal memulai peer');
+            }
         }
 
         function handleIncomingConn(conn) {
@@ -1112,7 +1151,7 @@
                 conn.on('error', () => { delete S.conns[targetId]; updateContactOnline(targetId, false); });
 
             } catch (e) {
-                toast('Gagal menghubungi peer');
+                toast('Gagal terhubung ke peer');
             }
         }
 
